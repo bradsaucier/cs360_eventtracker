@@ -1,6 +1,6 @@
 # EventTracker
 
-[![Android CI](https://github.com/bradsaucier/EventTracker/actions/workflows/android-ci.yml/badge.svg)](https://github.com/bradsaucier/EventTracker/actions/workflows/android-ci.yml)
+[![Android CI](https://github.com/bradsaucier/cs360_eventtracker/actions/workflows/android-ci.yml/badge.svg)](https://github.com/bradsaucier/cs360_eventtracker/actions/workflows/android-ci.yml)
 
 EventTracker is an Android app for logging upcoming events, keeping them tied to a local account, and optionally sending an SMS reminder when an event time arrives.
 
