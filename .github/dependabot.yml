@@ -5,7 +5,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-      time: "0900"
+      time: "09:00"
+      timezone: "America/New_York"
     open-pull-requests-limit: 5
     groups:
       android-dependencies:
@@ -17,7 +18,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-      time: "0930"
+      time: "09:30"
+      timezone: "America/New_York"
     open-pull-requests-limit: 5
     groups:
       actions:
