@@ -34,7 +34,7 @@ android {
     lint {
         abortOnError = true
         checkDependencies = true
-        disable += ['GradleDependency', 'OldTargetApi']
+        disable += ['AndroidGradlePluginVersion', 'GradleDependency', 'OldTargetApi']
         warningsAsErrors = true
     }
     testOptions {
