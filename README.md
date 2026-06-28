@@ -95,14 +95,6 @@ EventTracker has no network client and keeps data on-device. It does request `SE
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
-## Release
-
-1. Update `CHANGELOG.md`.
-2. Confirm `./gradlew test lint assembleRelease` passes.
-3. Create a signed build outside source control if shipping to users.
-4. Publish a GitHub release.
-5. The release workflow builds and attaches an unsigned release APK for inspection.
-
 ## Field Standard
 
 The app is small by design. Keep it that way. Make every permission earn its place. Keep validation close to user input. Keep storage logic centralized. Keep CI strict enough that a broken build never gets called ready.
