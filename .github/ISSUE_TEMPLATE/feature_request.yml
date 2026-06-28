@@ -1,0 +1,39 @@
+name: Feature request
+description: Propose a scoped improvement.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: State the user outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Rationale
+      description: Explain why this matters.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Proposed scope
+      description: List what is in bounds and what is out of bounds.
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk area
+      options:
+        - UI only
+        - Local storage
+        - SMS permission
+        - Alarm scheduling
+        - Build or CI
+    validations:
+      required: true
