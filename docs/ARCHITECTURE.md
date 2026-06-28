@@ -37,5 +37,5 @@ The repository uses layered checks:
 - Unit tests cover validation logic.
 - Android lint enforces static analysis.
 - Debug assembly proves the app can package.
-- Dependency review and CodeQL cover supply-chain and code-scanning risk.
+- Dependency review covers pull request supply-chain risk.
 - Release workflow builds an unsigned release APK for inspection.

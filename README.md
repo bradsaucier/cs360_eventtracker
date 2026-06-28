@@ -1,7 +1,6 @@
 # EventTracker
 
 [![Android CI](https://github.com/bradsaucier/EventTracker/actions/workflows/android-ci.yml/badge.svg)](https://github.com/bradsaucier/EventTracker/actions/workflows/android-ci.yml)
-[![CodeQL](https://github.com/bradsaucier/EventTracker/actions/workflows/codeql.yml/badge.svg)](https://github.com/bradsaucier/EventTracker/actions/workflows/codeql.yml)
 
 EventTracker is an Android app for logging upcoming events, keeping them tied to a local account, and optionally sending an SMS reminder when an event time arrives.
 
@@ -83,7 +82,6 @@ GitHub Actions run the following checks:
 - APK artifact validation.
 - Lint report upload.
 - Dependency review on pull requests.
-- CodeQL security analysis for Java and Kotlin.
 - Release APK build on published releases.
 
 ## Security Posture
