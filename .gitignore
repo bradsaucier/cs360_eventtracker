@@ -1,0 +1,28 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android Studio
+.idea/
+*.iml
+local.properties
+.externalNativeBuild/
+.cxx/
+
+# Signing and generated packages
+*.apk
+*.aab
+*.ap_
+*.jks
+*.keystore
+
+# Reports and logs
+*.log
+captures/
+lint-results*.html
+lint-results*.xml
+
+# OS noise
+.DS_Store
+Thumbs.db
