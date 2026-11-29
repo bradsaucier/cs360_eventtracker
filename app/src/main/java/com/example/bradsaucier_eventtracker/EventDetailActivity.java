@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.database.sqlite.SQLiteException;
 import android.os.Bundle;
 import android.widget.Toast;
 
@@ -84,8 +85,15 @@ public class EventDetailActivity extends AppCompatActivity {
     }
 
     private void loadEvent() {
+        setDataButtonsEnabled(false);
         AppExecutors.runDatabaseTask(() -> {
-            EventItem eventItem = databaseHelper.getEvent(eventId, sessionManager.getUserId());
+            EventItem eventItem;
+            try {
+                eventItem = databaseHelper.getEvent(eventId, sessionManager.getUserId());
+            } catch (SQLiteException failure) {
+                reportResult(DatabaseHelper.errorMessage(failure), true);
+                return;
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
@@ -96,6 +104,7 @@ public class EventDetailActivity extends AppCompatActivity {
                     return;
                 }
                 bindEvent(eventItem);
+                setDataButtonsEnabled(true);
             });
         });
     }
@@ -152,48 +161,32 @@ public class EventDetailActivity extends AppCompatActivity {
             return;
         }
 
-        binding.detailSaveButton.setEnabled(false);
+        setDataButtonsEnabled(false);
         AppExecutors.runDatabaseTask(() -> {
-            EventItem savedEvent;
-            boolean saved;
-            if (eventItem.getId() > 0L) {
-                saved = databaseHelper.updateEvent(eventItem);
-                savedEvent = eventItem;
-            } else {
-                long newId = databaseHelper.insertEvent(eventItem);
-                saved = newId > 0L;
-                savedEvent = new EventItem(
-                        newId,
-                        eventItem.getUserId(),
-                        eventItem.getTitle(),
-                        eventItem.getDate(),
-                        eventItem.getTime(),
-                        eventItem.getNotes(),
-                        eventItem.isReminderEnabled(),
-                        eventItem.getPhoneNumber()
-                );
-            }
-
-            if (saved) {
-                if (savedEvent.isReminderEnabled()) {
-                    reminderScheduler.scheduleReminder(savedEvent);
+            long savedId;
+            try {
+                if (eventItem.getId() > 0L) {
+                    savedId = databaseHelper.updateEvent(eventItem) ? eventItem.getId() : -1L;
                 } else {
-                    reminderScheduler.cancelReminder(savedEvent.getId());
+                    savedId = databaseHelper.insertEvent(eventItem);
                 }
+            } catch (SQLiteException failure) {
+                reportResult(DatabaseHelper.errorMessage(failure), false);
+                return;
+            }
+            if (savedId <= 0L) {
+                reportResult(R.string.event_save_failed, false);
+                return;
             }
 
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
-                binding.detailSaveButton.setEnabled(true);
-                if (!saved) {
-                    Toast.makeText(this, R.string.event_save_failed, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Toast.makeText(this, R.string.event_saved, Toast.LENGTH_SHORT).show();
-                finish();
-            });
+            if (eventItem.isReminderEnabled()) {
+                reminderScheduler.scheduleReminder(new EventItem(
+                        savedId, eventItem.getUserId(), eventItem.getTitle(), eventItem.getDate(),
+                        eventItem.getTime(), eventItem.getNotes(), true, eventItem.getPhoneNumber()));
+            } else {
+                reminderScheduler.cancelReminder(savedId);
+            }
+            reportResult(R.string.event_saved, true);
         });
     }
 
@@ -253,28 +246,42 @@ public class EventDetailActivity extends AppCompatActivity {
                 .setMessage(R.string.delete_current_event_message)
                 .setNegativeButton(R.string.cancel_button, null)
                 .setPositiveButton(R.string.delete_event_button, (dialog, which) -> {
-                    binding.detailDeleteButton.setEnabled(false);
+                    setDataButtonsEnabled(false);
                     AppExecutors.runDatabaseTask(() -> {
-                        boolean deleted = databaseHelper.deleteEvent(eventId, sessionManager.getUserId());
+                        boolean deleted;
+                        try {
+                            deleted = databaseHelper.deleteEvent(eventId, sessionManager.getUserId());
+                        } catch (SQLiteException failure) {
+                            reportResult(DatabaseHelper.errorMessage(failure), false);
+                            return;
+                        }
                         if (deleted) {
                             reminderScheduler.cancelReminder(eventId);
                         }
-                        runOnUiThread(() -> {
-                            if (isFinishing() || isDestroyed()) {
-                                return;
-                            }
-                            if (deleted) {
-                                Toast.makeText(this, R.string.event_deleted, Toast.LENGTH_SHORT).show();
-                                finish();
-                            } else {
-                                binding.detailDeleteButton.setEnabled(true);
-                                Toast.makeText(this, R.string.event_delete_failed, Toast.LENGTH_SHORT)
-                                        .show();
-                            }
-                        });
+                        reportResult(deleted ? R.string.event_deleted : R.string.event_delete_failed,
+                                deleted);
                     });
                 })
                 .show();
+    }
+
+    private void setDataButtonsEnabled(boolean enabled) {
+        binding.detailSaveButton.setEnabled(enabled);
+        binding.detailDeleteButton.setEnabled(enabled);
+    }
+
+    private void reportResult(int message, boolean closeEditor) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            if (closeEditor) {
+                finish();
+            } else {
+                setDataButtonsEnabled(true);
+            }
+        });
     }
 
     private Calendar calendarFromDate(String dateText) {

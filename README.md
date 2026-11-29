@@ -1,12 +1,8 @@
 # EventTracker
 
-[![Android CI](https://github.com/bradsaucier/EventTracker/actions/workflows/android-ci.yml/badge.svg)](https://github.com/bradsaucier/EventTracker/actions/workflows/android-ci.yml)
-
 EventTracker is an Android app for logging upcoming events, keeping them tied to a local account, and optionally sending an SMS reminder when an event time arrives.
 
-From a retired Combat Controller's lens, the job is simple: know the objective, keep accountability, and remove avoidable friction before it costs you time. This app does that for personal event tracking. It keeps the schedule local, validates the critical fields, and only asks for SMS access when the mission calls for a reminder.
-
-## Mission
+## Features
 
 - Create a local account.
 - Add, edit, and delete events.
@@ -14,6 +10,12 @@ From a retired Combat Controller's lens, the job is simple: know the objective, 
 - Store data on-device with SQLite.
 - Schedule inexact alarms for future reminders.
 - Send SMS reminders only when permission is granted and the destination is valid.
+
+## Database Enhancement
+
+CS 499 Milestone Four moves the local database from schema version 1 to version 2. The upgrade rebuilds the events table in one transaction. It verifies copied rows, keeps user accounts and event IDs, and carries forward the highest assigned event ID even if that event was deleted. Fresh and upgraded databases share the same validation rules and event-list index.
+
+Older events that fail the new rules block the upgrade. The app explains the block and keeps the version 1 data available for a developer-assisted recovery. See [Architecture](docs/ARCHITECTURE.md) for the recovery limits and the validation rules.
 
 ## Screens
 
@@ -71,6 +73,14 @@ The build expects:
 - Android SDK platform `android-36.1`.
 - Android build tools `36.1.0` or newer compatible tools.
 
+Run the database tests with one emulator connected at a time. Use API 24 and API 36 to check the minimum and configured target.
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest
+```
+
+The Android tests use disposable databases and synthetic records. Filter logcat by `EVT_EVIDENCE` for the SQLite version, query plans, and index measurements from the run.
+
 ## Quality Gates
 
 GitHub Actions run the following checks:
@@ -103,9 +113,31 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 4. Publish a GitHub release.
 5. The release workflow builds and attaches an unsigned release APK for inspection.
 
-## Field Standard
+## CS 360 Portfolio Reflection
 
-The app is small by design. Keep it that way. Make every permission earn its place. Keep validation close to user input. Keep storage logic centralized. Keep CI strict enough that a broken build never gets called ready.
+### Requirements and Goals
+
+The goal of EventTracker was to build a functional Android mobile app that helps users create an account, record upcoming events, review their schedule, and optionally receive SMS reminders. The user need was straightforward: keep event information organized on a mobile device and reduce the chance of missing important commitments. The app supports that need with local storage, simple event management, clear validation, and permission-gated reminders.
+
+### User-Centered Screens and Features
+
+The app needed a login and account creation screen, an events list screen, and an event detail screen. The login screen gives each user a local account. The events screen gives a fast view of scheduled items and an empty state when no events exist. The detail screen supports adding, editing, deleting, date selection, time selection, notes, phone number entry, and SMS reminder control. The UI keeps users in mind by using direct labels, visible validation messages, simple navigation, and focused screens that do one job at a time. These designs are successful because the user can move from sign in to event management without extra steps or unclear choices.
+
+### Coding Approach
+
+I approached the coding process by separating responsibilities and keeping the app easy to inspect. Activities handle screen behavior, `DatabaseHelper` owns SQLite storage, `SessionManager` owns the active user state, and `ReminderScheduler` handles alarm setup. I used validation close to the form inputs so problems are caught before data is saved. This same strategy can be used in future projects: define the user flow first, keep each class responsible for one mission, and build small pieces that can be tested and improved without disrupting the full app.
+
+### Testing Process
+
+I tested the app with Gradle unit tests, Android lint, and debug and release assembly checks. The repository also includes CI so the same checks run automatically on GitHub. This process is important because mobile apps can fail in code, resources, manifest configuration, permissions, and packaging. Testing revealed issues worth correcting, including phone number validation, Android backup configuration, lint behavior, and repository formatting. Each fix made the app and repository more reliable.
+
+### Innovation and Challenges
+
+The main challenge was balancing SMS reminders with user trust and Android permission requirements. The app had to support reminders without making SMS mandatory. The solution was to let events save even when SMS permission is denied, request permission only when the user enables reminders, and verify permission again before sending. That kept the feature useful without making the app brittle or intrusive.
+
+### Strongest Component
+
+The event creation and reminder path is the strongest component of the app. It demonstrates form validation, local persistence, date and time handling, permission checks, background scheduling, and user feedback working together. That part of the app shows practical Android development skill because it connects UI decisions with storage, security, and device services.
 
 ## License
 

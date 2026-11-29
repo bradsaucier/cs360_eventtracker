@@ -12,6 +12,8 @@
     <string name="username_taken">That username is already in use.</string>
     <string name="password_too_short">Use at least 6 characters.</string>
     <string name="account_create_failed">The account could not be created. Try again.</string>
+    <string name="database_upgrade_blocked">Some older events need correction before the app can open them. Your saved data is safe.</string>
+    <string name="database_unavailable">EventTracker could not access its database. Try again.</string>
     <string name="events_title">Events</string>
     <string name="events_empty">No events yet. Add an event to begin tracking your schedule.</string>
     <string name="add_event_button">Add Event</string>
@@ -33,7 +35,7 @@
     <string name="allow_sms_button">Allow SMS</string>
     <string name="not_now_button">Not Now</string>
     <string name="event_saved">Event saved.</string>
-    <string name="event_save_failed">The event could not be saved. Try again.</string>
+    <string name="event_save_failed">The event could not be saved. Check the fields and try again.</string>
     <string name="event_deleted">Event deleted.</string>
     <string name="event_delete_failed">The event could not be deleted. Try again.</string>
     <string name="event_not_found">This event is no longer available.</string>

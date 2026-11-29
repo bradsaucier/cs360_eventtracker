@@ -3,9 +3,14 @@ package com.example.bradsaucier_eventtracker;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.sqlite.SQLiteConstraintException;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.util.Base64;
+import android.util.Log;
+
+import androidx.annotation.StringRes;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,10 +25,10 @@ import java.util.List;
  */
 public final class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "event_tracker.db";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
 
     private static final String TABLE_USERS = "users";
-    private static final String TABLE_EVENTS = "events";
+    private static final String TABLE_EVENTS = EventsSchema.TABLE;
 
     private static final String COLUMN_ID = "_id";
     private static final String COLUMN_USERNAME = "username";
@@ -39,6 +44,7 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
     private static final String COLUMN_PHONE_NUMBER = "phone_number";
 
     private static volatile DatabaseHelper instance;
+    private final Runnable beforeUpgradeCommit;
 
     public enum CreateUserResult {
         CREATED,
@@ -47,7 +53,12 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     private DatabaseHelper(Context context) {
-        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        this(context, DATABASE_NAME, () -> {});
+    }
+
+    DatabaseHelper(Context context, String databaseName, Runnable beforeUpgradeCommit) {
+        super(context, databaseName, null, DATABASE_VERSION);
+        this.beforeUpgradeCommit = beforeUpgradeCommit;
     }
 
     public static DatabaseHelper getInstance(Context context) {
@@ -75,28 +86,38 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
                 + COLUMN_PASSWORD_HASH + " TEXT NOT NULL, "
                 + COLUMN_PASSWORD_SALT + " TEXT NOT NULL)");
 
-        database.execSQL("CREATE TABLE " + TABLE_EVENTS + " ("
-                + COLUMN_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, "
-                + COLUMN_USER_ID + " INTEGER NOT NULL, "
-                + COLUMN_TITLE + " TEXT NOT NULL, "
-                + COLUMN_EVENT_DATE + " TEXT NOT NULL, "
-                + COLUMN_EVENT_TIME + " TEXT NOT NULL, "
-                + COLUMN_NOTES + " TEXT, "
-                + COLUMN_REMINDER_ENABLED + " INTEGER NOT NULL DEFAULT 0, "
-                + COLUMN_PHONE_NUMBER + " TEXT, "
-                + "FOREIGN KEY(" + COLUMN_USER_ID + ") REFERENCES "
-                + TABLE_USERS + "(" + COLUMN_ID + ") ON DELETE CASCADE)");
+        database.execSQL(EventsSchema.createTable(TABLE_EVENTS));
+        database.execSQL(EventsSchema.CREATE_INDEX);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase database, int oldVersion, int newVersion) {
-        database.execSQL("DROP TABLE IF EXISTS " + TABLE_EVENTS);
-        database.execSQL("DROP TABLE IF EXISTS " + TABLE_USERS);
-        onCreate(database);
+        if (oldVersion != 1 || newVersion != 2) {
+            throw new SQLiteException("No migration for this database version");
+        }
+        EventMigration.upgrade(database);
+        // The test can fail here after the schema swap, while rollback is still possible.
+        beforeUpgradeCommit.run();
+    }
+
+    @StringRes
+    static int errorMessage(SQLiteException error) {
+        return error instanceof EventMigration.Blocked
+                ? R.string.database_upgrade_blocked
+                : R.string.database_unavailable;
+    }
+
+    private SQLiteDatabase openDatabase(boolean forWrite) {
+        try {
+            return forWrite ? getWritableDatabase() : getReadableDatabase();
+        } catch (EventMigration.Blocked blocked) {
+            Log.w("EventTrackerDB", blocked.getMessage());
+            throw blocked;
+        }
     }
 
     public CreateUserResult createUser(String username, String password) {
-        SQLiteDatabase database = getWritableDatabase();
+        SQLiteDatabase database = openDatabase(true);
         if (userExists(database, username)) {
             return CreateUserResult.USERNAME_TAKEN;
         }
@@ -107,13 +128,18 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
         values.put(COLUMN_USERNAME, username);
         values.put(COLUMN_PASSWORD_SALT, encode(salt));
         values.put(COLUMN_PASSWORD_HASH, hashPassword(password, salt));
-        return database.insert(TABLE_USERS, null, values) == -1L
-                ? CreateUserResult.ERROR
-                : CreateUserResult.CREATED;
+        try {
+            database.insertOrThrow(TABLE_USERS, null, values);
+            return CreateUserResult.CREATED;
+        } catch (SQLiteConstraintException rejected) {
+            return userExists(database, username)
+                    ? CreateUserResult.USERNAME_TAKEN
+                    : CreateUserResult.ERROR;
+        }
     }
 
     public User authenticate(String username, String password) {
-        SQLiteDatabase database = getReadableDatabase();
+        SQLiteDatabase database = openDatabase(false);
         Cursor cursor = database.query(
                 TABLE_USERS,
                 new String[]{COLUMN_ID, COLUMN_USERNAME, COLUMN_PASSWORD_HASH, COLUMN_PASSWORD_SALT},
@@ -146,20 +172,31 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public long insertEvent(EventItem eventItem) {
-        return getWritableDatabase().insert(TABLE_EVENTS, null, eventValues(eventItem));
+        SQLiteDatabase database = openDatabase(true);
+        try {
+            // insert() logs ContentValues on failure, including private notes and destinations.
+            return database.insertOrThrow(TABLE_EVENTS, null, eventValues(eventItem));
+        } catch (SQLiteConstraintException rejected) {
+            return -1L;
+        }
     }
 
     public boolean updateEvent(EventItem eventItem) {
-        return getWritableDatabase().update(
-                TABLE_EVENTS,
-                eventValues(eventItem),
-                COLUMN_ID + "=? AND " + COLUMN_USER_ID + "=?",
-                new String[]{String.valueOf(eventItem.getId()), String.valueOf(eventItem.getUserId())}
-        ) == 1;
+        SQLiteDatabase database = openDatabase(true);
+        try {
+            return database.update(
+                    TABLE_EVENTS,
+                    eventValues(eventItem),
+                    COLUMN_ID + "=? AND " + COLUMN_USER_ID + "=?",
+                    new String[]{String.valueOf(eventItem.getId()), String.valueOf(eventItem.getUserId())}
+            ) == 1;
+        } catch (SQLiteConstraintException rejected) {
+            return false;
+        }
     }
 
     public boolean deleteEvent(long eventId, long userId) {
-        return getWritableDatabase().delete(
+        return openDatabase(true).delete(
                 TABLE_EVENTS,
                 COLUMN_ID + "=? AND " + COLUMN_USER_ID + "=?",
                 new String[]{String.valueOf(eventId), String.valueOf(userId)}
@@ -167,7 +204,7 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public EventItem getEvent(long eventId, long userId) {
-        Cursor cursor = getReadableDatabase().query(
+        Cursor cursor = openDatabase(false).query(
                 TABLE_EVENTS,
                 null,
                 COLUMN_ID + "=? AND " + COLUMN_USER_ID + "=?",
@@ -184,7 +221,8 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public EventItem getEventById(long eventId) {
-        Cursor cursor = getReadableDatabase().query(
+        // The non-exported reminder receiver has an event ID, independent of sign-in.
+        Cursor cursor = openDatabase(false).query(
                 TABLE_EVENTS,
                 null,
                 COLUMN_ID + "=?",
@@ -202,14 +240,14 @@ public final class DatabaseHelper extends SQLiteOpenHelper {
 
     public List<EventItem> getEventsForUser(long userId) {
         List<EventItem> events = new ArrayList<>();
-        Cursor cursor = getReadableDatabase().query(
+        Cursor cursor = openDatabase(false).query(
                 TABLE_EVENTS,
                 null,
                 COLUMN_USER_ID + "=?",
                 new String[]{String.valueOf(userId)},
                 null,
                 null,
-                COLUMN_EVENT_DATE + " ASC, " + COLUMN_EVENT_TIME + " ASC"
+                EventsSchema.ORDER_BY
         );
         try {
             while (cursor.moveToNext()) {

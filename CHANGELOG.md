@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented here.
 
+## CS 499 Milestone Four
+
+- Replaced the version 1 upgrade with a transactional rebuild that preserves event rows, accounts, and event ID history.
+- Added schema checks and an index for each user's date-ordered event list.
+- Handled rejected writes and blocked upgrades in the screens and reminder receiver.
+- Removed a duplicate event-list query on launch. The list loads in onResume.
+- Added Android tests for migration, rollback, constraints, ownership, and index measurement.
+
 ## 1.0.0 - 2026-06-28
 
 - Imported Android EventTracker source from ZIP package.

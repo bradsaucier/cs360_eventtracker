@@ -1,6 +1,7 @@
 package com.example.bradsaucier_eventtracker;
 
 import android.content.Intent;
+import android.database.sqlite.SQLiteException;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -39,7 +40,13 @@ public class MainActivity extends AppCompatActivity {
 
         setLoginControlsEnabled(false);
         AppExecutors.runDatabaseTask(() -> {
-            User user = databaseHelper.authenticate(credentials.username, credentials.password);
+            User user;
+            try {
+                user = databaseHelper.authenticate(credentials.username, credentials.password);
+            } catch (SQLiteException failure) {
+                showDatabaseError(failure);
+                return;
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
@@ -68,13 +75,17 @@ public class MainActivity extends AppCompatActivity {
 
         setLoginControlsEnabled(false);
         AppExecutors.runDatabaseTask(() -> {
-            DatabaseHelper.CreateUserResult result = databaseHelper.createUser(
-                    credentials.username,
-                    credentials.password
-            );
-            User user = result == DatabaseHelper.CreateUserResult.CREATED
-                    ? databaseHelper.authenticate(credentials.username, credentials.password)
-                    : null;
+            DatabaseHelper.CreateUserResult result;
+            User user;
+            try {
+                result = databaseHelper.createUser(credentials.username, credentials.password);
+                user = result == DatabaseHelper.CreateUserResult.CREATED
+                        ? databaseHelper.authenticate(credentials.username, credentials.password)
+                        : null;
+            } catch (SQLiteException failure) {
+                showDatabaseError(failure);
+                return;
+            }
 
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
@@ -92,6 +103,17 @@ public class MainActivity extends AppCompatActivity {
                 sessionManager.startSession(user);
                 openEvents();
             });
+        });
+    }
+
+    private void showDatabaseError(SQLiteException failure) {
+        int message = DatabaseHelper.errorMessage(failure);
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            setLoginControlsEnabled(true);
+            binding.loginValidationText.setText(message);
         });
     }
 

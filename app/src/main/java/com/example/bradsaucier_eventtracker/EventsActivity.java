@@ -1,6 +1,7 @@
 package com.example.bradsaucier_eventtracker;
 
 import android.content.Intent;
+import android.database.sqlite.SQLiteException;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
@@ -49,8 +50,6 @@ public class EventsActivity extends AppCompatActivity {
         binding.eventsAddButton.setOnClickListener(v ->
                 startActivity(new Intent(this, EventDetailActivity.class))
         );
-
-        loadEvents();
     }
 
     @Override
@@ -64,7 +63,13 @@ public class EventsActivity extends AppCompatActivity {
     private void loadEvents() {
         long userId = sessionManager.getUserId();
         AppExecutors.runDatabaseTask(() -> {
-            List<EventItem> loadedEvents = databaseHelper.getEventsForUser(userId);
+            List<EventItem> loadedEvents;
+            try {
+                loadedEvents = databaseHelper.getEventsForUser(userId);
+            } catch (SQLiteException failure) {
+                showDatabaseError(failure, true);
+                return;
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
@@ -96,10 +101,14 @@ public class EventsActivity extends AppCompatActivity {
                 .setNegativeButton(R.string.cancel_button, null)
                 .setPositiveButton(R.string.delete_event_button, (dialog, which) -> {
                     AppExecutors.runDatabaseTask(() -> {
-                        boolean deleted = databaseHelper.deleteEvent(
-                                eventItem.getId(),
-                                sessionManager.getUserId()
-                        );
+                        boolean deleted;
+                        try {
+                            deleted = databaseHelper.deleteEvent(
+                                    eventItem.getId(), sessionManager.getUserId());
+                        } catch (SQLiteException failure) {
+                            showDatabaseError(failure, false);
+                            return;
+                        }
                         if (deleted) {
                             reminderScheduler.cancelReminder(eventItem.getId());
                         }
@@ -121,8 +130,24 @@ public class EventsActivity extends AppCompatActivity {
                 .show();
     }
 
+    private void showDatabaseError(SQLiteException failure, boolean loading) {
+        int message = DatabaseHelper.errorMessage(failure);
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (loading && events.isEmpty()) {
+                updateEmptyState();
+                binding.eventsEmptyText.setText(message);
+            } else {
+                Snackbar.make(binding.eventsRoot, message, Snackbar.LENGTH_LONG).show();
+            }
+        });
+    }
+
     private void updateEmptyState() {
         boolean hasEvents = !events.isEmpty();
+        binding.eventsEmptyText.setText(R.string.events_empty);
         binding.eventsRecycler.setVisibility(hasEvents ? View.VISIBLE : View.GONE);
         binding.eventsEmptyText.setVisibility(hasEvents ? View.GONE : View.VISIBLE);
     }
