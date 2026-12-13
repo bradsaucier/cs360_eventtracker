@@ -6,6 +6,12 @@ if ! command -v git >/dev/null 2>&1; then
   exit 1
 fi
 
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+if ! prefix=$(git rev-parse --show-prefix 2>/dev/null) || [ -n "$prefix" ]; then
+  echo "format check requires EventTracker to be checked out as a Git repository" >&2
+  exit 1
+fi
+
 status=0
 
 while IFS= read -r -d '' file; do

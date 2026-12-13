@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented here.
 
-## CS 499 Milestone Four
+## 1.1.0 - Pending release
 
 - Replaced the version 1 upgrade with a transactional rebuild that preserves event rows, accounts, and event ID history.
 - Added schema checks and an index for each user's date-ordered event list.

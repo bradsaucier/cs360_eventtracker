@@ -17,6 +17,8 @@ CS 499 Milestone Four moves the local database from schema version 1 to version 
 
 Older events that fail the new rules block the upgrade. The app explains the block and keeps the version 1 data available for a developer-assisted recovery. See [Architecture](docs/ARCHITECTURE.md) for the recovery limits and the validation rules.
 
+The [CS 499 case study](https://bradsaucier.com/cs499-show-your-work/artifacts/databases/) shows the forced rollback and retry, including why event ID 90 stays retired and the next event gets 91. It also links the recorded API 24 and API 36 emulator measurements. In those fixtures, the index lowered median read times and added 648 KiB of storage. Indexed writes were slower on API 36, while the API 24 write ranges overlapped.
+
 ## Screens
 
 - Sign in and account creation.
@@ -42,7 +44,8 @@ Older events that fail the new rules block the upgrade. The app explains the blo
 |-- app/
 |   |-- src/main/java/com/example/bradsaucier_eventtracker/
 |   |-- src/main/res/
-|   `-- src/test/
+|   |-- src/test/
+|   `-- src/androidTest/
 |-- docs/
 |-- gradle/
 |-- .github/
@@ -92,11 +95,19 @@ GitHub Actions run the following checks:
 - APK artifact validation.
 - Lint report upload.
 - Dependency review on pull requests.
+- CodeQL analysis.
 - Release APK build on published releases.
+
+Migration, constraint, and index instrumented tests run manually on API 24 and API 36 emulators, outside this CI workflow.
+
+## Known Limitations
+
+- Scheduled reminders need to be set again after a device reboot.
+- The app has no sign-out action.
 
 ## Security Posture
 
-EventTracker has no network client and keeps data on-device. It does request `SEND_SMS` for optional reminders. Treat that permission as sensitive:
+EventTracker stores accounts and events in app-private SQLite without app-level encryption. When you enable an SMS reminder and grant permission, the app sends the event title, date, and time by SMS to the number you enter.
 
 - Explain SMS usage clearly before distribution.
 - Keep reminder sending behind explicit user choice.
